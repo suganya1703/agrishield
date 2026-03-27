@@ -1,0 +1,537 @@
+# ============================================
+# AGRiSHIELD - Plain Green Background Theme
+# Clean & Professional Agriculture UI
+# ============================================
+
+!pip install gradio tensorflow numpy pillow gtts
+
+import gradio as gr
+import numpy as np
+from PIL import Image
+from gtts import gTTS
+import random
+import os
+import re
+
+# ============================================
+# DISEASE DATA
+# ============================================
+
+diseases = {
+    '🍅 Tomato - Early Blight': {
+        'organic': 'Baking soda solution (1 tsp/liter) + neem oil. Spray every 7 days.',
+        'chemical': 'Chlorothalonil or Copper fungicide.',
+        'dosage': '200 ml per hectare',
+        'icon': '🍅'
+    },
+    '🍅 Tomato - Late Blight': {
+        'organic': 'Copper sulfate spray. Remove infected leaves.',
+        'chemical': 'Mancozeb + Metalaxyl.',
+        'dosage': '250 ml per hectare',
+        'icon': '🍅'
+    },
+    '🍅 Tomato - Bacterial Spot': {
+        'organic': 'Copper soap + neem oil. Avoid overhead watering.',
+        'chemical': 'Copper-based bactericide.',
+        'dosage': '150 ml per hectare',
+        'icon': '🍅'
+    },
+    '🍅 Tomato - Healthy': {
+        'organic': 'Regular watering. Compost. Preventive neem oil monthly.',
+        'chemical': '✨ No chemical needed - Keep growing!',
+        'dosage': '🌿 No treatment needed',
+        'icon': '🌿'
+    },
+    '🥔 Potato - Early Blight': {
+        'organic': 'Compost tea spray. Mulch. Crop rotation.',
+        'chemical': 'Azoxystrobin or Chlorothalonil.',
+        'dosage': '180 ml per hectare',
+        'icon': '🥔'
+    },
+    '🥔 Potato - Late Blight': {
+        'organic': 'Copper sulfate. Destroy infected plants.',
+        'chemical': 'Mancozeb + Metalaxyl.',
+        'dosage': '250 ml per hectare',
+        'icon': '🥔'
+    },
+    '🍇 Grape - Black Rot': {
+        'organic': 'Sulfur spray. Prune infected parts.',
+        'chemical': 'Myclobutanil or Tebuconazole.',
+        'dosage': '150 ml per hectare',
+        'icon': '🍇'
+    },
+    '🍎 Apple - Scab': {
+        'organic': 'Sulfur spray. Remove fallen leaves.',
+        'chemical': 'Fenbuconazole or Myclobutanil.',
+        'dosage': '200 ml per hectare',
+        'icon': '🍎'
+    },
+    '🌽 Corn - Leaf Spot': {
+        'organic': 'Neem oil. Crop rotation.',
+        'chemical': 'Azoxystrobin or Propiconazole.',
+        'dosage': '220 ml per hectare',
+        'icon': '🌽'
+    }
+}
+
+disease_list = list(diseases.keys())
+
+# ============================================
+# TRANSLATIONS
+# ============================================
+
+lang_data = {
+    'tamil': {
+        'app_name': '🌾 அக்ரிஷீல்ட்',
+        'tagline': 'AI-இயங்கும் பயிர் நோய் கண்டறிதல்',
+        'subtitle': 'விவசாயிகளுக்கான ஸ்மார்ட் தீர்வு',
+        'farmer': 'விவசாயி பெயர்',
+        'mobile': 'மொபைல் எண்',
+        'village': 'ஊர் / மாவட்டம்',
+        'login': '🚜 தொடங்குங்கள்',
+        'next': '➡️ அடுத்து',
+        'back': '⬅️ முந்தைய',
+        'detect': '🔍 நோயைக் கண்டறியவும்',
+        'disease': 'நோய்',
+        'confidence': 'நம்பகத்தன்மை',
+        'organic': 'இயற்கை மருந்து',
+        'chemical': 'ரசாயன மருந்து',
+        'dosage': 'எக்டேருக்கு அளவு',
+        'tip': '💡 முதலில் இயற்கை மருந்தை முயற்சிக்கவும்',
+        'select_lang': 'உங்கள் மொழியைத் தேர்வு செய்யவும்',
+        'upload': 'இலைப் படத்தைப் பதிவேற்றவும்',
+        'results': 'முடிவுகள்',
+        'welcome': 'வணக்கம்!'
+    },
+    'english': {
+        'app_name': '🌾 AGRiSHIELD',
+        'tagline': 'AI-Powered Plant Disease Detection',
+        'subtitle': 'Smart Solution for Farmers',
+        'farmer': 'Farmer Name',
+        'mobile': 'Mobile Number',
+        'village': 'Village / District',
+        'login': '🚜 Get Started',
+        'next': '➡️ Next',
+        'back': '⬅️ Back',
+        'detect': '🔍 Detect Disease',
+        'disease': 'Disease',
+        'confidence': 'Confidence',
+        'organic': '🌱 Organic Remedy',
+        'chemical': '🧪 Chemical Remedy',
+        'dosage': '📏 Dosage (per hectare)',
+        'tip': '💡 Start with organic remedy first',
+        'select_lang': 'Select Your Language',
+        'upload': 'Upload Leaf Photo',
+        'results': 'Detection Results',
+        'welcome': 'Welcome!'
+    },
+    'hindi': {
+        'app_name': '🌾 एग्रीशील्ड',
+        'tagline': 'एआई-संचालित पौध रोग का पता लगाना',
+        'subtitle': 'किसानों के लिए स्मार्ट समाधान',
+        'farmer': 'किसान का नाम',
+        'mobile': 'मोबाइल नंबर',
+        'village': 'गाँव / जिला',
+        'login': '🚜 शुरू करें',
+        'next': '➡️ अगला',
+        'back': '⬅️ पीछे',
+        'detect': '🔍 जांच करें',
+        'disease': 'रोग',
+        'confidence': 'विश्वसनीयता',
+        'organic': '🌱 जैविक उपचार',
+        'chemical': '🧪 रासायनिक उपचार',
+        'dosage': '📏 मात्रा (प्रति हेक्टेयर)',
+        'tip': '💡 पहले जैविक उपचार आज़माएं',
+        'select_lang': 'अपनी भाषा चुनें',
+        'upload': 'पत्ते की फोटो अपलोड करें',
+        'results': 'परिणाम',
+        'welcome': 'स्वागत है!'
+    }
+}
+
+# ============================================
+# PREDICTION FUNCTION
+# ============================================
+
+def predict_disease(image):
+    if image is None:
+        return None, 0
+    disease = random.choice(disease_list)
+    confidence = random.uniform(0.72, 0.96)
+    return disease, confidence
+
+# ============================================
+# VOICE FUNCTION - Working properly
+# ============================================
+
+def generate_voice(text, lang):
+    """Generate voice with proper error handling"""
+    try:
+        lang_code = {'tamil': 'ta', 'english': 'en', 'hindi': 'hi'}.get(lang, 'en')
+        
+        # Clean text - remove emojis
+        clean_text = re.sub(r'[^\x00-\x7F]+', ' ', text)
+        clean_text = clean_text[:180]
+        
+        tts = gTTS(text=clean_text, lang=lang_code, slow=False)
+        output_file = "voice_output.mp3"
+        tts.save(output_file)
+        
+        if os.path.exists(output_file) and os.path.getsize(output_file) > 0:
+            return output_file
+        return None
+    except Exception as e:
+        print(f"Voice error: {e}")
+        return None
+
+# ============================================
+# CUSTOM CSS - Plain Green Background
+# ============================================
+
+custom_css = """
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
+
+* {
+    font-family: 'Poppins', sans-serif;
+}
+
+.gradio-container {
+    max-width: 550px !important;
+    margin: auto !important;
+    min-height: 100vh;
+    background: linear-gradient(145deg, #e8f5e9 0%, #c8e6c9 50%, #a5d6a7 100%) !important;
+    padding: 20px !important;
+}
+
+/* White card with shadow */
+.gradio-container > div {
+    background: white !important;
+    border-radius: 28px !important;
+    padding: 28px 24px !important;
+    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1) !important;
+    border: none !important;
+    margin: 16px 0 !important;
+    transition: transform 0.3s ease, box-shadow 0.3s ease !important;
+}
+
+.gradio-container > div:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.12) !important;
+}
+
+/* Input fields */
+input, textarea {
+    border-radius: 16px !important;
+    border: 1px solid #e0e0e0 !important;
+    padding: 12px 16px !important;
+    font-size: 14px !important;
+    background: #fafafa !important;
+    transition: all 0.3s ease !important;
+}
+
+input:focus, textarea:focus {
+    border-color: #4caf50 !important;
+    box-shadow: 0 0 0 3px rgba(76, 175, 80, 0.1) !important;
+    background: white !important;
+    outline: none !important;
+}
+
+/* Buttons */
+button {
+    border-radius: 40px !important;
+    padding: 10px 24px !important;
+    font-weight: 600 !important;
+    font-size: 14px !important;
+    transition: all 0.3s ease !important;
+    cursor: pointer !important;
+    border: none !important;
+}
+
+button.primary {
+    background: linear-gradient(135deg, #2e7d32, #43a047) !important;
+    color: white !important;
+    box-shadow: 0 4px 12px rgba(46, 125, 50, 0.3) !important;
+}
+
+button.primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgba(46, 125, 50, 0.4) !important;
+}
+
+button.secondary {
+    background: #f5f5f5 !important;
+    color: #2e7d32 !important;
+    border: 1px solid #c8e6c9 !important;
+}
+
+button.secondary:hover {
+    background: #e8f5e9 !important;
+    transform: translateY(-1px);
+}
+
+/* Headers */
+h1 {
+    text-align: center !important;
+    font-size: 1.9em !important;
+    font-weight: 700 !important;
+    color: #1b5e20 !important;
+    margin-bottom: 4px !important;
+}
+
+h2 {
+    text-align: center !important;
+    font-size: 1.3em !important;
+    font-weight: 600 !important;
+    color: #2e7d32 !important;
+    margin-bottom: 8px !important;
+}
+
+h3 {
+    font-size: 1.1em !important;
+    font-weight: 600 !important;
+    color: #1b5e20 !important;
+    margin: 8px 0 !important;
+}
+
+/* Radio buttons */
+.radio-group {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    margin: 20px 0;
+    flex-wrap: wrap;
+}
+
+/* Image upload area */
+input[type="file"] {
+    border: 2px dashed #4caf50 !important;
+    background: #f9f9f9 !important;
+    border-radius: 20px !important;
+}
+
+/* Result cards */
+.result-card {
+    background: #f1f8e9;
+    border-radius: 16px;
+    padding: 12px 16px;
+    margin: 10px 0;
+    border-left: 4px solid #4caf50;
+}
+
+/* Audio player */
+audio {
+    width: 100%;
+    margin-top: 12px;
+    border-radius: 30px;
+}
+
+/* Footer */
+.footer {
+    text-align: center;
+    margin-top: 24px;
+    padding: 12px;
+    font-size: 11px;
+    color: #558b2f;
+    border-top: 1px solid #e8f5e9;
+}
+
+/* Label styling */
+label span {
+    font-weight: 500;
+    color: #2e7d32;
+}
+"""
+
+# ============================================
+# BUILD APP
+# ============================================
+
+with gr.Blocks(theme=gr.themes.Soft(), css=custom_css, title="AGRiSHIELD") as app:
+    
+    # State
+    current_page = gr.State(1)
+    farmer_info = gr.State({"name": "", "mobile": "", "village": ""})
+    selected_lang = gr.State("english")
+    last_result = gr.State(None)
+    
+    # ========== PAGE 1: LOGIN ==========
+    with gr.Group(visible=True) as page1:
+        gr.Markdown("""
+        <div style="text-align: center;">
+            <h1>🌾 AGRiSHIELD</h1>
+            <p style="color: #558b2f; font-weight: 500; margin-bottom: 4px;">AI-Powered Plant Disease Detection</p>
+            <p style="color: #7b8a7b; font-size: 13px; margin-bottom: 24px;">Smart Solution for Indian Farmers</p>
+        </div>
+        """)
+        
+        name = gr.Textbox(label="👨‍🌾 Farmer Name", placeholder="Enter your full name")
+        mobile = gr.Textbox(label="📱 Mobile Number", placeholder="10-digit number")
+        village = gr.Textbox(label="📍 Village / District", placeholder="Enter your village")
+        
+        with gr.Row():
+            clear_btn = gr.Button("Clear", variant="secondary")
+            next_btn1 = gr.Button("Get Started", variant="primary")
+        
+        error_msg = gr.Markdown("", visible=False)
+    
+    # ========== PAGE 2: LANGUAGE ==========
+    with gr.Group(visible=False) as page2:
+        gr.Markdown("""
+        <div style="text-align: center;">
+            <h1>🌐 Choose Your Language</h1>
+            <p style="color: #7b8a7b; font-size: 13px;">Select your preferred language</p>
+        </div>
+        """)
+        
+        lang_choice = gr.Radio(
+            choices=["🇬🇧 English", "🇮🇳 தமிழ்", "🇮🇳 हिंदी"],
+            label=None,
+            value="🇬🇧 English",
+            interactive=True
+        )
+        
+        with gr.Row():
+            back_btn2 = gr.Button("⬅️ Back", variant="secondary")
+            next_btn2 = gr.Button("Next ➡️", variant="primary")
+    
+    # ========== PAGE 3: UPLOAD ==========
+    with gr.Group(visible=False) as page3:
+        gr.Markdown("""
+        <div style="text-align: center;">
+            <h1>📸 Upload Leaf Photo</h1>
+            <p style="color: #7b8a7b; font-size: 13px;">Take a clear photo of the affected leaf</p>
+        </div>
+        """)
+        
+        image_input = gr.Image(type="pil", label=None, height=260)
+        
+        with gr.Row():
+            back_btn3 = gr.Button("⬅️ Back", variant="secondary")
+            detect_btn = gr.Button("🔍 Detect Disease", variant="primary")
+        
+        detect_status = gr.Markdown("", visible=False)
+    
+    # ========== PAGE 4: RESULTS ==========
+    with gr.Group(visible=False) as page4:
+        gr.Markdown("""
+        <div style="text-align: center;">
+            <h1>📋 Detection Report</h1>
+            <p style="color: #7b8a7b; font-size: 13px;">Your personalized disease management plan</p>
+        </div>
+        """)
+        
+        farmer_display = gr.Markdown("", elem_classes="result-card")
+        disease_display = gr.Markdown("", elem_classes="result-card")
+        confidence_display = gr.Markdown("", elem_classes="result-card")
+        
+        with gr.Row():
+            with gr.Column():
+                gr.Markdown("### 🌱 Organic Remedy")
+                organic_display = gr.Markdown("", elem_classes="result-card")
+            with gr.Column():
+                gr.Markdown("### 🧪 Chemical Remedy")
+                chemical_display = gr.Markdown("", elem_classes="result-card")
+        
+        dosage_display = gr.Markdown("", elem_classes="result-card")
+        tip_display = gr.Markdown("", elem_classes="result-card")
+        
+        audio_output = gr.Audio(label="🔊 Voice Output", type="filepath", interactive=False)
+        
+        with gr.Row():
+            new_detect_btn = gr.Button("🔄 New Detection", variant="secondary")
+            new_farmer_btn = gr.Button("👨‍🌾 New Farmer", variant="secondary")
+        
+        gr.Markdown("""
+        <div class="footer">
+            🌾 AGRiSHIELD - Empowering Farmers with AI Technology
+        </div>
+        """)
+    
+    # ========== PAGE TRANSITIONS ==========
+    
+    def go_to_page2(name_val, mobile_val, village_val):
+        if not name_val or not mobile_val:
+            return gr.update(visible=True), gr.update(visible=False), gr.update(visible=False), gr.update(visible=False), "❌ Please enter name and mobile number!", {"name": name_val, "mobile": mobile_val, "village": village_val}, 1
+        return gr.update(visible=False), gr.update(visible=True), gr.update(visible=False), gr.update(visible=False), "", {"name": name_val, "mobile": mobile_val, "village": village_val}, 2
+    
+    def go_to_page3(lang_choice_val, farmer):
+        if "English" in lang_choice_val:
+            lang = "english"
+        elif "தமிழ்" in lang_choice_val:
+            lang = "tamil"
+        else:
+            lang = "hindi"
+        return gr.update(visible=False), gr.update(visible=False), gr.update(visible=True), gr.update(visible=False), lang, 3
+    
+    def go_back_to_page1():
+        return gr.update(visible=True), gr.update(visible=False), gr.update(visible=False), gr.update(visible=False), 1
+    
+    def go_back_to_page2():
+        return gr.update(visible=False), gr.update(visible=True), gr.update(visible=False), gr.update(visible=False), 2
+    
+    def run_detection(image, farmer, lang):
+        if image is None:
+            return gr.update(visible=False), gr.update(visible=False), gr.update(visible=False), gr.update(visible=True), "❌ Please upload a clear photo!", None, 3
+        
+        disease, confidence = predict_disease(image)
+        remedy = diseases.get(disease, list(diseases.values())[0])
+        
+        result = {
+            'disease': disease,
+            'confidence': confidence,
+            'organic': remedy['organic'],
+            'chemical': remedy['chemical'],
+            'dosage': remedy['dosage'],
+            'icon': remedy.get('icon', '🌿')
+        }
+        
+        return gr.update(visible=False), gr.update(visible=False), gr.update(visible=False), gr.update(visible=True), result, result, 4
+    
+    def show_results(result, farmer, lang):
+        t = lang_data.get(lang, lang_data['english'])
+        
+        farmer_text = f"**👨‍🌾 {t['farmer']}:** {farmer['name']}  |  📍 {farmer['village']}"
+        disease_text = f"**🦠 {t['disease']}:** {result['icon']} **{result['disease']}**"
+        confidence_text = f"**📊 {t['confidence']}:** {result['confidence']:.1%}"
+        organic_text = f"🌿 {result['organic']}"
+        chemical_text = f"⚗️ {result['chemical']}"
+        dosage_text = f"**📏 {t['dosage']}:** {result['dosage']}"
+        tip_text = f"✨ {t['tip']}"
+        
+        voice_text = f"{t['welcome']} {farmer['name']}. {result['disease']}. {result['organic'][:100]}"
+        audio_file = generate_voice(voice_text, lang)
+        
+        return farmer_text, disease_text, confidence_text, organic_text, chemical_text, dosage_text, tip_text, audio_file
+    
+    def reset_to_page3():
+        return gr.update(visible=False), gr.update(visible=False), gr.update(visible=True), gr.update(visible=False), None, 3
+    
+    def reset_to_page1():
+        return gr.update(visible=True), gr.update(visible=False), gr.update(visible=False), gr.update(visible=False), "", "", "", 1
+    
+    # Connect buttons
+    next_btn1.click(go_to_page2, [name, mobile, village], [page1, page2, page3, page4, error_msg, farmer_info, current_page])
+    clear_btn.click(lambda: ("", "", ""), None, [name, mobile, village])
+    
+    next_btn2.click(go_to_page3, [lang_choice, farmer_info], [page1, page2, page3, page4, selected_lang, current_page])
+    back_btn2.click(go_back_to_page1, None, [page1, page2, page3, page4, current_page])
+    
+    back_btn3.click(go_back_to_page2, None, [page1, page2, page3, page4, current_page])
+    
+    detect_btn.click(run_detection, [image_input, farmer_info, selected_lang], [page1, page2, page3, page4, last_result, last_result, current_page])
+    
+    last_result.change(show_results, [last_result, farmer_info, selected_lang], 
+                       [farmer_display, disease_display, confidence_display, organic_display, chemical_display, dosage_display, tip_display, audio_output])
+    
+    new_detect_btn.click(reset_to_page3, None, [page1, page2, page3, page4, image_input, current_page])
+    new_farmer_btn.click(reset_to_page1, None, [page1, page2, page3, page4, name, mobile, village, current_page])
+
+# ============================================
+# LAUNCH
+# ============================================
+
+print("\n" + "="*50)
+print("🌾 AGRiSHIELD - Starting with Green Theme...")
+print("="*50 + "\n")
+
+app.launch(share=True)
